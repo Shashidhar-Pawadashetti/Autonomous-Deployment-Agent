@@ -1,0 +1,68 @@
+id: recover-ai-flow-v2
+namespace: company.team
+
+inputs:
+  - id: error
+    type: STRING
+  - id: service
+    type: STRING
+  - id: timestamp
+    type: STRING
+
+variables:
+  groq_api_key: "${SECRET_GROQ_API_KEY}"
+  github_token: "${SECRET_GITHUB_TOKEN}"
+
+tasks:
+  - id: log_crash
+    type: io.kestra.plugin.core.log.Log
+    message: "🚨 CRASH RECEIVED from {{ trigger.body.service }}! Asking AI for help..."
+
+  - id: analyze_error
+    type: io.kestra.plugin.core.http.Request
+    uri: "https://api.groq.com/openai/v1/chat/completions"
+    method: POST
+    contentType: "application/json"
+    headers:
+      Authorization: "Bearer {{ vars.groq_api_key }}"
+    body: |
+      {
+        "model": "llama-3.3-70b-versatile",
+        "messages": [
+          {
+            "role": "system",
+            "content": "You are a Senior DevOps Engineer. Analyze the error log. Output ONLY raw JSON. Do not use markdown formatting or code blocks. JSON format: {\"type\": \"INFRASTRUCTURE\" | \"CODE\", \"summary\": \"short explanation\", \"suggested_fix\": \"description of fix\"}"
+          },
+          {
+            "role": "user",
+            "content": "Error Log: {{ trigger.body.error }}"
+          }
+        ],
+        "temperature": 0.1
+      }
+
+  - id: parse_decision
+    type: io.kestra.plugin.core.log.Log
+    message: "🤖 AI DECISION: {{ fromJson(outputs.analyze_error.body).choices[0].message.content }}"
+
+  - id: branch_logic
+    type: io.kestra.plugin.core.flow.Switch
+    value: "{{ fromJson(fromJson(outputs.analyze_error.body).choices[0].message.content).type }}"
+    cases:
+      INFRASTRUCTURE:
+        - id: restart_vercel
+          type: io.kestra.plugin.core.log.Log
+          message: "🔄 INFRASTRUCTURE ISSUE DETECTED - Would restart Vercel here"
+      CODE:
+        - id: generate_fix_and_pr
+          type: io.kestra.plugin.core.log.Log
+          message: "🐛 CODE ISSUE DETECTED - Would create GitHub PR here"
+            
+  - id: recovery_complete
+    type: io.kestra.plugin.core.log.Log
+    message: "✅ RECOVERY WORKFLOW COMPLETED SUCCESSFULLY"
+
+triggers:
+  - id: webhook_trigger
+    type: io.kestra.plugin.core.trigger.Webhook
+    key: "mysecretkey"

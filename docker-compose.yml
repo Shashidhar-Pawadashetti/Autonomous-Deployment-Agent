@@ -1,0 +1,20 @@
+version: "3"
+
+services:
+  kestra:
+    image: kestra/kestra:latest
+    command: server local
+    ports:
+      - "8085:8080"  # Laptop Port 8085 -> Container Port 8080
+    volumes:
+      - ./kestra_data:/app/storage  # 💾 PERMANENT STORAGE ON YOUR LAPTOP
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /tmp:/tmp
+    environment:
+      SECRET_GROQ_API_KEY: "paste_your_groq_api_key_here"
+      SECRET_GITHUB_TOKEN: "paste_your_github_token_here"
+      KESTRA_CONFIGURATION: |
+        kestra:
+          server:
+            basic-auth:
+              enabled: false  # 🔓 No Login Required

@@ -1,0 +1,16 @@
+id: simple-recovery
+namespace: company.team
+
+tasks:
+  - id: log_crash
+    type: io.kestra.plugin.core.log.Log
+    message: "🚨 CRASH RECEIVED! Starting recovery..."
+
+  - id: recovery_complete
+    type: io.kestra.plugin.core.log.Log
+    message: "✅ RECOVERY COMPLETED"
+
+triggers:
+  - id: webhook_trigger
+    type: io.kestra.plugin.core.trigger.Webhook
+    key: "mysecretkey"
